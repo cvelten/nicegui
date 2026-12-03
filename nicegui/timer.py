@@ -21,7 +21,7 @@ class Timer:
                  ) -> None:
         """Timer
 
-        One major drive behind the creation of NiceGUI was the necessity to have a simple approach to update the interface in regular intervals,
+        One major driver behind the creation of NiceGUI was the necessity to have a simple approach to update the interface in regular intervals,
         for example to show a graph with incoming measurements.
         A timer will execute a callback repeatedly with a given interval.
 
@@ -90,11 +90,11 @@ class Timer:
             with self._get_context():
                 while not self._should_stop():
                     try:
-                        start = time.time()
+                        start = time.monotonic()
                         if self.active:
                             self._current_invocation = asyncio.create_task(self._invoke_callback())
                             await self._current_invocation
-                        dt = time.time() - start
+                        dt = time.monotonic() - start
                         await asyncio.sleep(self.interval - dt)
                     except asyncio.CancelledError:
                         break

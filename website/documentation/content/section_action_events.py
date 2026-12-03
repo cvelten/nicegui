@@ -1,5 +1,6 @@
 from nicegui import app, ui
 
+from ..windows import python_window
 from . import (
     clipboard_documentation,
     doc,
@@ -93,6 +94,46 @@ def cpu_bound_demo():
     ui.button('Compute', on_click=mock_click)
 
 
+doc.text('Keeping NiceGUI out of worker processes', '''
+    Each worker process of `run.cpu_bound` imports your main module again,
+    and with it NiceGUI and its web stack, which costs about 80 MB of memory and a few hundred milliseconds per worker.
+    To avoid this, put everything that uses NiceGUI behind a guard that checks the name of the current process.
+    The workers are named "NiceGUIWorker-1", "NiceGUIWorker-2", etc., and get this name before they import the main module.
+    A plain `if __name__ == '__main__':` guard is not enough,
+    because with `reload=True` the server process imports the main module the same way
+    and would skip the guarded code as well.
+
+    Keep the function outside the guard or in a separate module that does not import NiceGUI.
+    Code under the guard does not run in the workers,
+    so anything the function relies on, like a logging configuration, belongs above the guard.
+    The guard makes no difference with the "fork" start method, which does not re-import the main module,
+    or in packaged apps (nicegui-pack, PyInstaller), where the main module runs before the process gets its name.
+
+    *Added in version 4.2.0*
+''')
+
+
+@doc.ui
+def cpu_bound_worker_guard():
+    python_window('''
+        import multiprocessing
+
+        def compute(n: int) -> int:
+            return sum(i * i for i in range(n))
+
+        if not multiprocessing.current_process().name.startswith('NiceGUIWorker'):
+            from nicegui import run, ui
+
+            @ui.page('/')
+            def index():
+                async def handle_click():
+                    ui.notify(await run.cpu_bound(compute, 10**7))
+                ui.button('Compute', on_click=handle_click)
+
+            ui.run()
+    ''').classes('w-full')
+
+
 @doc.demo('Running I/O-bound tasks', '''
     NiceGUI provides an `io_bound` function for running I/O-bound tasks in a separate thread.
     This is useful for long-running I/O operations that would otherwise block the event loop and make the UI unresponsive.
@@ -116,7 +157,7 @@ doc.intro(clipboard_documentation)
 doc.intro(event_documentation)
 
 doc.text('Error handling', '''
-    There are 3 error handling means in NiceGUI:
+    There are 3 error handling mechanisms in NiceGUI:
 
     1. [`app.on_exception`](#lifecycle_events):
         Global exception handler for **all** exceptions in the NiceGUI app.

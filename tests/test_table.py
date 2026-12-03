@@ -98,6 +98,21 @@ def test_pagination_setter(screen: Screen, pagination_controls: bool | None):
         screen.should_not_contain('Records per page')
 
 
+def test_server_side_rows_number_survives_mount(screen: Screen):
+    @ui.page('/')
+    def page():
+        table = ui.table(columns=[{'name': 'id', 'label': 'ID', 'field': 'id'}], rows=[], row_key='id',
+                         pagination={'page': 1, 'rowsPerPage': 10, 'rowsNumber': 0})
+
+        def load():
+            table.update_rows([{'id': 1}, {'id': 2}])
+            table.pagination = {**table.pagination, 'rowsNumber': 2}
+        ui.timer(0, load, once=True)
+
+    screen.open('/')
+    screen.should_contain('1–2 of 2')  # noqa: RUF001
+
+
 def test_filter(screen: Screen):
     @ui.page('/')
     def page():
@@ -434,7 +449,7 @@ def test_columns_from_df(screen: Screen, df_type: str):
     screen.should_contain('5')
     screen.should_contain('male')
 
-    screen.click('Update persons with columns')  # updated columns via parameter
+    screen.click('Update persons with columns')  # update columns via parameter
     screen.should_contain('Stephen')
     screen.should_not_contain('32')
 
@@ -442,7 +457,7 @@ def test_columns_from_df(screen: Screen, df_type: str):
     screen.should_contain('Honda')
     screen.should_not_contain('Civic')
 
-    screen.click('Update cars with columns')  # updated columns via parameter
+    screen.click('Update cars with columns')  # update columns via parameter
     screen.should_contain('Hyundai')
     screen.should_contain('i30')
 

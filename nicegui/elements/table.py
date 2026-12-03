@@ -95,8 +95,13 @@ class Table(FilterElement, component='table.js'):
 
         def handle_pagination_change(e: GenericEventArguments) -> None:
             previous_value = self.pagination
-            # NOTE: Quasar emits update:pagination on mount, so using the setter here would show the controls on every default table
-            self._props['pagination'] = e.args
+            # NOTE: Quasar emits update:pagination on mount with the pagination it was mounted with,
+            # so a rowsNumber the server has set in the meantime has to survive it,
+            # and using the setter here would show the controls on every default table
+            pagination = dict(e.args)
+            if (server_rows_number := self._props['pagination'].get('rowsNumber')) is not None:
+                pagination['rowsNumber'] = server_rows_number
+            self._props['pagination'] = pagination
             arguments = ValueChangeEventArguments(sender=self, client=self.client,
                                                   value=self.pagination, previous_value=previous_value)
             for handler in self._pagination_change_handlers:
@@ -116,7 +121,7 @@ class Table(FilterElement, component='table.js'):
                 if isinstance(value, (list, set, tuple)):
                     log.warning(
                         f'Found list in column "{name}": {value}.\n'
-                        'Unless there is slot template, table rows must not contain lists or the browser will crash.\n'
+                        'Unless there is a slot template, table rows must not contain lists or the browser will crash.\n'
                         'NiceGUI is intervening by adding a slot template to display the list as comma-separated values.'
                     )
                     self.add_slot(f'body-cell-{name}', '''
@@ -338,7 +343,9 @@ class Table(FilterElement, component='table.js'):
 
     @columns.setter
     def columns(self, value: list[dict]) -> None:
-        self._props['columns'] = self._normalize_columns(value)
+        columns = self._normalize_columns(value)
+        if self._props['columns'] != columns:
+            self._props['columns'] = columns
 
     @property
     def column_defaults(self) -> dict | None:

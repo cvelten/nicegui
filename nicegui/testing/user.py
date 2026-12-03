@@ -49,7 +49,7 @@ class User:
     @property
     def _client(self) -> Client:
         if self.client is None:
-            raise ValueError('This user has not opened a page yet. Did you forgot to call .open()?')
+            raise ValueError('This user has not opened a page yet. Did you forget to call .open()?')
         return self.client
 
     def __enter__(self) -> Client:
@@ -97,10 +97,12 @@ class User:
                 for rule, result in self.javascript_rules.items():
                     match = rule.match(data['code'])
                     if match:
-                        self._client.handle_javascript_response({
-                            'request_id': data['request_id'],
-                            'result': result(match),
-                        })
+                        response = result(match)
+                        if 'request_id' in data:  # un-awaited calls expect no response
+                            self._client.handle_javascript_response({
+                                'request_id': data['request_id'],
+                                'result': response,
+                            })
 
         outbox.enqueue_message = simulated_enqueue_message  # type: ignore[method-assign]
         outbox._emit = simulated_emit  # type: ignore[method-assign]
